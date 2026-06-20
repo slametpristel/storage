@@ -1,0 +1,347 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Google Drive Storage Dashboard</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(ellipse at 60% 40%, #1a2a4a 0%, #0f1923 50%, #0a1020 100%);
+      color: #fff;
+      padding: 0 20px;
+    }
+
+    /* Brand top-right */
+    .brand {
+      position: fixed;
+      top: 18px;
+      right: 24px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #e2e8f0;
+      letter-spacing: 0.01em;
+      text-decoration: none;
+    }
+    .brand svg { width: 20px; height: 20px; }
+
+    h1 {
+      font-size: clamp(20px, 3.5vw, 34px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 20px;
+      text-align: center;
+      color: #f1f5f9;
+    }
+
+    /* Card */
+    .card {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 18px;
+      padding: 28px 44px 26px;
+      width: 100%;
+      max-width: 660px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 22px;
+      backdrop-filter: blur(12px);
+    }
+
+    /* Card header row */
+    .card-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .card-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+
+    /* Refresh button */
+    .btn-refresh {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: #94a3b8;
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+    }
+    .btn-refresh:hover { background: rgba(255,255,255,0.14); color: #e2e8f0; }
+    .btn-refresh svg { width: 14px; height: 14px; }
+    .btn-refresh.loading svg { animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Status badge */
+    .status-badge {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 20px;
+      letter-spacing: 0.02em;
+    }
+    .status-badge.ok    { background: rgba(34,197,94,0.15); color: #4ade80; border: 1px solid rgba(34,197,94,0.25); }
+    .status-badge.warn  { background: rgba(251,191,36,0.15); color: #fbbf24; border: 1px solid rgba(251,191,36,0.25); }
+    .status-badge.crit  { background: rgba(239,68,68,0.15);  color: #f87171; border: 1px solid rgba(239,68,68,0.25); }
+    .status-badge.load  { background: rgba(148,163,184,0.1); color: #94a3b8;  border: 1px solid rgba(148,163,184,0.2); }
+
+    /* Donut */
+    .donut-wrapper { position: relative; width: 170px; height: 170px; }
+    .donut-svg { width: 170px; height: 170px; transform: rotate(-90deg); }
+    .donut-bg   { fill: none; stroke: rgba(255,255,255,0.08); stroke-width: 18; }
+    .donut-fill {
+      fill: none;
+      stroke-width: 18;
+      stroke-linecap: round;
+      stroke: url(#donutGradient);
+      stroke-dasharray: 471.24;
+      stroke-dashoffset: 471.24;
+      transition: stroke-dashoffset 1.2s cubic-bezier(0.4,0,0.2,1);
+    }
+    .donut-center {
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%,-50%);
+      text-align: center;
+      pointer-events: none;
+    }
+    .donut-percent {
+      font-size: 26px; font-weight: 800;
+      color: #f1f5f9; letter-spacing: -0.03em; line-height: 1;
+    }
+    .donut-sub {
+      font-size: 11px; color: #64748b; margin-top: 3px; font-weight: 500;
+    }
+
+    /* Skeleton pulse for loading state */
+    .skeleton {
+      background: linear-gradient(90deg, rgba(255,255,255,0.05) 25%, rgba(255,255,255,0.12) 50%, rgba(255,255,255,0.05) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite;
+      border-radius: 6px;
+    }
+    @keyframes shimmer { to { background-position: -200% 0; } }
+
+    /* Progress Bar */
+    .progress-section { width: 100%; display: flex; flex-direction: column; gap: 10px; }
+    .progress-bar-track {
+      width: 100%; height: 9px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 100px; overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%; border-radius: 100px;
+      background: linear-gradient(90deg, #3b82f6 0%, #8b5cf6 100%);
+      width: 0%;
+      transition: width 1.2s cubic-bezier(0.4,0,0.2,1);
+    }
+    .progress-labels {
+      display: flex; justify-content: space-between;
+      font-size: 13px; color: #94a3b8; font-weight: 500;
+    }
+    .progress-labels span:first-child { color: #cbd5e1; }
+
+    /* Error state */
+    .error-msg {
+      font-size: 13px; color: #f87171;
+      background: rgba(239,68,68,0.08);
+      border: 1px solid rgba(239,68,68,0.2);
+      border-radius: 8px; padding: 10px 16px; width: 100%;
+      text-align: center; display: none;
+    }
+
+    /* Last updated */
+    .last-updated {
+      font-size: 12px; color: #475569; width: 100%; text-align: right;
+    }
+  </style>
+</head>
+<body>
+  <h1>Storage Usage Dashboard</h1>
+
+  <div class="card">
+
+    <!-- Card Header -->
+    <div class="card-header">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span class="card-title">Google Drive Storage</span>
+        <span class="status-badge load" id="statusBadge">Memuat…</span>
+      </div>
+      <button class="btn-refresh" id="refreshBtn" onclick="fetchStorage()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 4v6h-6"/><path d="M1 20v-6h6"/>
+          <path d="M3.51 9a9 9 0 0114.36-3.36L23 10M1 14l5.13 4.36A9 9 0 0020.49 15"/>
+        </svg>
+        Refresh
+      </button>
+    </div>
+
+    <!-- Donut Chart -->
+    <div class="donut-wrapper">
+      <svg class="donut-svg" viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="donutGradient" x1="0%" y1="0%" x2="100%" y2="0%" gradientUnits="userSpaceOnUse">
+            <stop offset="0%"   stop-color="#8b5cf6"/>
+            <stop offset="50%"  stop-color="#3b82f6"/>
+            <stop offset="100%" stop-color="#22d3ee"/>
+          </linearGradient>
+        </defs>
+        <circle class="donut-bg"   cx="110" cy="110" r="75"/>
+        <circle class="donut-fill" cx="110" cy="110" r="75" id="donutFill"/>
+      </svg>
+      <div class="donut-center">
+        <div class="donut-percent" id="percentLabel">—</div>
+        <div class="donut-sub"     id="donutSub">storage</div>
+      </div>
+    </div>
+
+    <!-- Progress Bar -->
+    <div class="progress-section">
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" id="progressFill"></div>
+      </div>
+      <div class="progress-labels">
+        <span id="labelUsed">Memuat data…</span>
+        <span id="labelFree"></span>
+      </div>
+    </div>
+
+    <!-- Error -->
+    <div class="error-msg" id="errorMsg">
+      ⚠️ Gagal memuat data dari server. Periksa koneksi atau URL API Anda.
+    </div>
+
+    <!-- Last updated -->
+    <div class="last-updated" id="lastUpdated"></div>
+
+  </div>
+
+  <script>
+    // ─── CONFIG ─────────────────────────────────────────────────────────────
+    const API_URL = 'https://script.google.com/macros/s/AKfycbws3NQnvi8de-1PbC7NFjLhbNRHEm3JhGDdADmRkvS2NM8ImZrQ6XrGRYgwdjM10LQF1A/exec';
+    const CIRCUMFERENCE = 2 * Math.PI * 75; // ≈ 471.24
+    // ────────────────────────────────────────────────────────────────────────
+
+    /* Format bytes → human readable */
+    function formatBytes(bytes) {
+      if (bytes >= 1024 ** 3) return (bytes / 1024 ** 3).toFixed(2) + ' GB';
+      if (bytes >= 1024 ** 2) return (bytes / 1024 ** 2).toFixed(1) + ' MB';
+      return (bytes / 1024).toFixed(0) + ' KB';
+    }
+
+    /* Animate donut + counter */
+    function animateToUsage(pct) {
+      const fill  = document.getElementById('donutFill');
+      const label = document.getElementById('percentLabel');
+      const bar   = document.getElementById('progressFill');
+
+      const offset = CIRCUMFERENCE * (1 - pct / 100);
+      fill.style.strokeDasharray  = CIRCUMFERENCE;
+      fill.style.strokeDashoffset = offset;
+      bar.style.width = pct + '%';
+
+      let cur = 0;
+      const step = pct / 60;
+      const iv = setInterval(() => {
+        cur = Math.min(cur + step, pct);
+        label.textContent = cur.toFixed(1) + '%';
+        if (cur >= pct) clearInterval(iv);
+      }, 16);
+    }
+
+    /* Status badge */
+    function setStatus(pct) {
+      const badge = document.getElementById('statusBadge');
+      if (pct >= 90)      { badge.className = 'status-badge crit'; badge.textContent = 'Kritis'; }
+      else if (pct >= 75) { badge.className = 'status-badge warn'; badge.textContent = 'Hampir Penuh'; }
+      else                { badge.className = 'status-badge ok';   badge.textContent = 'Normal'; }
+    }
+
+    /* Main fetch */
+    async function fetchStorage() {
+      const btn     = document.getElementById('refreshBtn');
+      const errMsg  = document.getElementById('errorMsg');
+      const badge   = document.getElementById('statusBadge');
+
+      // Loading state
+      btn.classList.add('loading');
+      badge.className = 'status-badge load';
+      badge.textContent = 'Memuat…';
+      errMsg.style.display = 'none';
+      document.getElementById('percentLabel').textContent = '—';
+      document.getElementById('labelUsed').textContent = 'Memuat data…';
+      document.getElementById('labelFree').textContent = '';
+      document.getElementById('lastUpdated').textContent = '';
+
+      try {
+        const res  = await fetch(API_URL);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        // Support both { used, limit, percentage } and { used, limit } shapes
+        const usedBytes  = data.used;
+        const limitBytes = data.limit;
+        const pct = data.percentage != null
+          ? parseFloat(data.percentage)
+          : parseFloat(((usedBytes / limitBytes) * 100).toFixed(1));
+
+        const freeBytes = limitBytes - usedBytes;
+
+        // Update UI
+        animateToUsage(pct);
+        setStatus(pct);
+
+        document.getElementById('labelUsed').textContent =
+          `${formatBytes(usedBytes)} digunakan dari ${formatBytes(limitBytes)}`;
+        document.getElementById('labelFree').textContent =
+          `${formatBytes(freeBytes)} tersisa`;
+
+        const now = new Date();
+        document.getElementById('lastUpdated').textContent =
+          `Diperbarui: ${now.toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit', second:'2-digit' })}`;
+
+      } catch (err) {
+        console.error('Storage fetch error:', err);
+        errMsg.style.display = 'block';
+        badge.className = 'status-badge crit';
+        badge.textContent = 'Error';
+        document.getElementById('percentLabel').textContent = '!';
+        document.getElementById('labelUsed').textContent = 'Gagal memuat data';
+      } finally {
+        btn.classList.remove('loading');
+      }
+    }
+
+    // Init
+    window.addEventListener('load', fetchStorage);
+  </script>
+</body>
+</html>
